@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "test-watchdog"
+version = "0.1.0"
+description = "Offline detection of deleted, skipped, and weakened tests and silenced test commands in Git changes."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Camden Bentley" }]
+requires-python = ">=3.9"
+keywords = ["testing", "git", "code-review", "ai-agents", "ci", "developer-tools"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.13",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/camdenbentley/test-watchdog"
+Issues = "https://github.com/camdenbentley/test-watchdog/issues"
+
+[project.scripts]
+test-watchdog = "test_watchdog.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

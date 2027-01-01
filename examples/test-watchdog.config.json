@@ -1,0 +1,16 @@
+{
+  "exclude": [
+    "vendor/**",
+    "**/generated/**"
+  ],
+  "tests": [
+    "checks/**/*.py"
+  ],
+  "disable": [
+    "TW301"
+  ],
+  "fail_on": "medium",
+  "severity": {
+    "TW107": "medium"
+  }
+}
