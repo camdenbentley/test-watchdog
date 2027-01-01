@@ -31,7 +31,7 @@ def load_config(path: Optional[Path]) -> tuple:
     data = read_json(path)
     if not isinstance(data, dict):
         raise WatchdogError("Configuration must be a JSON object: " + str(path))
-    allowed = {"exclude", "tests", "disable", "severity", "fail_on", "baseline"}
+    allowed = {"exclude", "tests", "disable", "severity", "fail_on", "baseline", "assertions"}
     unknown = set(data) - allowed
     if unknown:
         raise WatchdogError("Unknown configuration keys: " + ", ".join(sorted(unknown)))
@@ -58,6 +58,9 @@ def load_config(path: Optional[Path]) -> tuple:
         if not isinstance(data["fail_on"], str) or data["fail_on"] not in tuple(SEVERITIES) + ("never",):
             raise WatchdogError("Invalid fail_on value in configuration.")
         settings["fail_on"] = data["fail_on"]
+    if "assertions" in data:
+        from .custom import parse_rules
+        options.assertions = list(parse_rules(data["assertions"]))
     if "baseline" in data:
         if not isinstance(data["baseline"], str) or not data["baseline"]:
             raise WatchdogError("Configuration 'baseline' must be a nonempty path.")

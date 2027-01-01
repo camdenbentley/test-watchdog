@@ -7,9 +7,10 @@ import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from .classify import is_ci, is_code, is_test
+from .custom import CURRENT, select_rules
 from .extract import (
     Assertion, Extracted, TestUnit, extract_generic, extract_python,
     normalized, parse_python,
@@ -90,6 +91,7 @@ class Options:
     tests: List[str] = field(default_factory=list)
     disable: List[str] = field(default_factory=list)
     severity: Dict[str, str] = field(default_factory=dict)
+    assertions: List[Any] = field(default_factory=list)
 
 
 @dataclass
@@ -145,6 +147,17 @@ def is_complete_single_hunk(change: FileChange) -> bool:
 
 def tolerance_free(assertion: Assertion) -> str:
     text = assertion.key
+    for key in sorted(set(assertion.tolerances) - {
+        "rel", "abs", "delta", "rtol", "atol", "rel_tol", "abs_tol", "tolerance", "places", "precision"
+    }):
+        text = re.sub(
+            r"keyword\(arg='" + re.escape(key) + r"',value=Constant\((?:[^()]*)\)\)",
+            "", text,
+        )
+        text = re.sub(
+            r"(?<![\w])" + re.escape(key) + "[" + chr(39) + chr(34) + r"]?\s*[:=]\s*[-+0-9.eE]+",
+            "", text,
+        )
     # Remove tolerance keyword arguments from AST dumps or generic source text.
     text = re.sub(
         r"keyword\(arg='(?:rel|abs|delta|rtol|atol|rel_tol|abs_tol|tolerance|places)',value=Constant\((?:[^()]*)\)\)",
@@ -183,6 +196,16 @@ class Analyzer:
         ))
 
     def extract(self, change: FileChange, side: str, view, fallback: bool = False) -> Extracted:
+        if not self.options.assertions:
+            return self._extract(change, side, view, fallback)
+        rules = select_rules(self.options.assertions, change, side)
+        token = CURRENT.set(rules)
+        try:
+            return self._extract(change, side, view, fallback)
+        finally:
+            CURRENT.reset(token)
+
+    def _extract(self, change: FileChange, side: str, view, fallback: bool = False) -> Extracted:
         path = (change.old_path if side == "old" else change.new_path) or change.path
         source = change.old if side == "old" else change.new
         if not source:

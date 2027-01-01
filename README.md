@@ -185,6 +185,31 @@ A saved example is available at [examples/test-watchdog.config.json](examples/te
 
 Configuration is read from disk. For a stricter CI gate, save the reviewed configuration from the base branch to a separate file and pass it with `--config`. Changes to the default configuration and baseline files are themselves reported as TW205.
 
+### Custom assertion helpers
+
+Use `assertions` to recognize project-specific checks. Each rule names a testing framework or language and either a `call` or, for Jest and Vitest, an `expect(...).matcher()`:
+
+```json
+{
+  "assertions": [
+    {"framework": "pytest", "call": "checks.verify_order"},
+    {"framework": "pytest", "call": "checks.close", "tolerances": ["max_diff"]},
+    {"framework": "jest", "call": "verifyUser", "paths": ["web/**"]},
+    {"framework": "jest", "matcher": "toLookLikeUser", "strength": "weak"},
+    {"framework": "go", "call": "verify.Order"},
+    {"framework": "rust", "call": "checks::ensure!"}
+  ]
+}
+```
+
+- `framework` selects the file types: `python`, `pytest`, and `unittest` (Python); `javascript`, `jest`, `vitest`, and `mocha` (JavaScript and TypeScript); `go`, `rust`, `junit` (Java and Kotlin), `dotnet` (C#), `rspec` (Ruby), and `phpunit` (PHP). Frameworks that share a language use the same file types; use `paths` to distinguish packages.
+- `call` is the name written in the test. `*` matches part of a name, such as `self.verify_*`. Imports and aliases are not resolved automatically; configure each alias you use.
+- `strength` is `strong` (default), `weak`, or `trivial`. Replacing a strong check with a weak one reports TW106. A custom rule can also change the strength of a built-in assertion.
+- `paths` optionally limits the rule to repository-relative globs. When a file is renamed, a rule applies to both versions if either path matches.
+- `tolerances` lists numeric keyword or named arguments whose increase weakens the check.
+
+The first matching rule wins, so put specific names before wildcard rules. Custom helpers are recognized in fully parsed Python and in line-based analysis, including partial patches. In the Python API, pass the same list of dictionaries as `Options(assertions=[...])`.
+
 ### Accepting reviewed findings
 
 After reviewing the current findings, save them as a baseline:
@@ -235,7 +260,7 @@ print(sorted({finding.code for finding in report.findings}))
 
 ## Limitations
 
-- This is heuristic static analysis. Custom assertion helpers, dynamically generated tests, and unusual test layouts may be missed or matched incorrectly.
+- This is heuristic static analysis. Unconfigured custom assertion helpers, dynamically generated tests, and unusual test layouts may be missed or matched incorrectly.
 - Assertions moved into helper functions are recognized only in some cases. Exact assertion moves between tests are taken into account.
 - Non-Python languages are not fully parsed. Unusual quoting or syntax can affect comment and test-boundary detection.
 - Git mode skips binary files, non-UTF-8 files, symbolic links, submodules, and files larger than 5 MiB, and reports a warning for each skipped file.

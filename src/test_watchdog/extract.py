@@ -11,6 +11,7 @@ from pathlib import PurePosixPath
 from typing import Dict, Iterable, List, Optional, Tuple
 
 from .model import Line
+from .custom import CURRENT, find_call, generic_custom, generic_pattern
 
 
 @dataclass
@@ -180,10 +181,13 @@ def is_python_assertion(node: ast.AST) -> bool:
         return True
     if full in ("self.fail", "pytest.fail"):
         return True
+    if CURRENT.get() and find_call(full):
+        return True
     return False
 
 
 def python_assertion(node: ast.AST, lines: Dict[int, str]) -> Assertion:
+    from .custom import python_custom
     line = getattr(node, "lineno", 1)
     end = getattr(node, "end_lineno", line) or line
     text = "\n".join(lines.get(k, "") for k in range(line, end + 1)).strip()
@@ -208,7 +212,7 @@ def python_assertion(node: ast.AST, lines: Dict[int, str]) -> Assertion:
                 strength = 0
     canonical = dump(node)
     shape = dump(StripLiterals().visit(copy.deepcopy(node)))
-    return Assertion(canonical, line, strength, shape, python_tolerances(node))
+    return python_custom(node, Assertion(canonical, line, strength, shape, python_tolerances(node)))
 
 
 def collect_python_assertions(nodes: Iterable[ast.AST], lines: Dict[int, str]) -> List[Assertion]:
@@ -530,7 +534,7 @@ def generic_assertion(text: str, line: int) -> Assertion:
             shape_parts.append("<literal>")
         else:
             shape_parts.append(re.sub(r"(?<![\w.])-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b|\b(?:true|false|True|False|null|None)\b", "<literal>", chunk))
-    return Assertion(norm, line, strength, "".join(shape_parts), generic_tolerances(text))
+    return generic_custom(text, Assertion(norm, line, strength, "".join(shape_parts), generic_tolerances(text)))
 
 
 def balanced_end(text: str, start: int, opening: str = "(", closing: str = ")") -> int:
@@ -560,18 +564,24 @@ def generic_assertions(code: List[Line], masked: List[Line]) -> List[Assertion]:
         if idx <= skip_until:
             continue
         m = ASSERT_GENERIC.search(line.text)
+        custom_match = generic_pattern(line.text)[0] if CURRENT.get() else None
+        is_custom = custom_match is not None and (m is None or custom_match.start() <= m.start())
+        if is_custom:
+            m = custom_match
         if not m:
             continue
         # Function definitions and imports are not assertions.
         stripped = line.text.strip()
         if re.match(r"(?:def|function|import|from|class|#include)\b", stripped):
             continue
+        if is_custom and re.match(r"(?:async\s+)?(?:def|fn|func)\b|(?:export\s+)?(?:default\s+)?(?:async\s+)?function\b", stripped):
+            continue
         text = code[idx].text.strip()
         # Join multiline assertion calls using balanced delimiters.
         local = line.text
         begin = m.start()
         opens = [j for j in range(begin, len(local)) if local[j] == "("]
-        if opens and ("expect" in m.group(0) or "assert" in m.group(0) or "raises" in m.group(0) or "." in m.group(0)):
+        if opens and (is_custom or "expect" in m.group(0) or "assert" in m.group(0) or "raises" in m.group(0) or "." in m.group(0)):
             start = offsets[idx] + opens[0]
             end = balanced_end(masked_text, start)
             if end >= 0:

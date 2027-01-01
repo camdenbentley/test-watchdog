@@ -7,7 +7,7 @@ from urllib.parse import quote
 
 from .model import RULES, Report
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 
 def safe(text: str) -> str:

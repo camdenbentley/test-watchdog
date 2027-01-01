@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "test-watchdog"
-version = "0.1.0"
+version = "0.2.0"
 description = "Offline detection of deleted, skipped, and weakened tests and silenced test commands in Git changes."
 readme = "README.md"
 license = { text = "MIT" }
